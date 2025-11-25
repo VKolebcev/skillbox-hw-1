@@ -1,3 +1,9 @@
 black
 ruff
 ruff-lsp
+
+pandas==2.1.4
+pyarrow==12.0.1
+missingno
+matplotlib
+numpy
