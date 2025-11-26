@@ -1,6 +1,7 @@
 import matplotlib.pyplot
 import numpy
 import pandas
+import matplotlib.ticker
 
 
 def plot_distribution(df, column, top_n=15, figsize=(10, 6)):
@@ -98,3 +99,107 @@ def compress_categories(series: pandas.Series, min_fraction: float, prefix: str 
     value_share = series.value_counts(normalize=True)
     major_values = value_share[value_share >= min_fraction].index
     return series.where(series.isin(major_values), prefix + series.name)
+
+
+def plot_conversion_by_category(df, col, top_n=None, figsize=(12, 5), min_sessions=100):
+    stats = (
+        df.groupby(col, observed=True)
+        .agg(sessions=("target", "count"), conversions=("target", "sum"), conv_rate=("target", "mean"))
+        .reset_index()
+    )
+    stats["conv_rate_pct"] = stats["conv_rate"] * 100
+
+    # Фильтруем редкие категории
+    stats = stats[stats["sessions"] >= min_sessions]
+
+    # Сортируем по конверсии
+    stats = stats.sort_values("conv_rate_pct", ascending=True)
+
+    def thousands_formatter(x, pos):
+        if x >= 1_000_000:
+            return f"{x/1_000_000:.1f}M"
+        elif x >= 1_000:
+            return f"{x/1_000:.0f}K"
+        return f"{x:.0f}"
+
+    formatter = matplotlib.ticker.FuncFormatter(thousands_formatter)
+
+    # Берём топ-N если указано
+    if top_n:
+        stats = stats.tail(top_n)
+
+    figure, (axis1, axis2) = matplotlib.pyplot.subplots(1, 2, figsize=figsize)
+
+    # Левый график: количество сессий
+    axis1.barh(stats[col].astype(str), stats["sessions"], color="#2EC4B6")
+    axis1.set_xlabel("Количество сессий")
+    axis1.set_title(f"{col}: объём трафика")
+    axis1.xaxis.set_major_formatter(formatter)
+
+    # Правый график: конверсия
+    bars = axis2.barh(stats[col].astype(str), stats["conv_rate_pct"], color="#1D3557")
+    axis2.set_xlabel("Конверсия, %")
+    axis2.set_title(f"{col}: конверсия")
+
+    # Добавляем подписи конверсии
+    for bar, pct in zip(bars, stats["conv_rate_pct"]):
+        axis2.text(
+            bar.get_width() + 0.1, bar.get_y() + bar.get_height() / 2, f"{pct:.2f}%", va="center", fontsize=9
+        )
+
+    # Базовая конверсия — вертикальная линия
+    base_conv = df["target"].mean() * 100
+    axis2.axvline(base_conv, color="red", linestyle="--", linewidth=1, label=f"Baseline: {base_conv:.2f}%")
+    axis2.legend(loc="lower right")
+
+    matplotlib.pyplot.tight_layout()
+    matplotlib.pyplot.show()
+
+    return stats
+
+
+def plot_conversion_heatmap(df, col1, col2, figsize=(10, 6), min_sessions=100):
+
+    pivot_conv = df.pivot_table(values="target", index=col1, columns=col2, aggfunc="mean") * 100
+
+    # Считаем количество сессий для фильтрации
+    pivot_count = df.pivot_table(values="target", index=col1, columns=col2, aggfunc="count")
+
+    # Маскируем ячейки с малым количеством сессий
+    pivot_conv = pivot_conv.where(pivot_count >= min_sessions)
+
+    figure, axis = matplotlib.pyplot.subplots(figsize=figsize)
+
+    # Heatmap
+    im = axis.imshow(pivot_conv.values, cmap="RdYlGn", aspect="auto")
+
+    # Подписи осей
+    axis.set_xticks(range(len(pivot_conv.columns)))
+    axis.set_xticklabels(pivot_conv.columns.astype(str), rotation=45, ha="right")
+    axis.set_yticks(range(len(pivot_conv.index)))
+    axis.set_yticklabels(pivot_conv.index.astype(str))
+
+    axis.set_xlabel(col2)
+    axis.set_ylabel(col1)
+    axis.set_title(f"Конверсия (%): {col1} × {col2}")
+
+    # Colorbar
+    cbar = figure.colorbar(im, ax=axis)
+    cbar.set_label("Конверсия, %")
+
+    # Подписи значений в ячейках
+    for i in range(len(pivot_conv.index)):
+        for j in range(len(pivot_conv.columns)):
+            val = pivot_conv.iloc[i, j]
+            if pandas.notna(val):
+                color = (
+                    "white"
+                    if val < pivot_conv.min().min() + (pivot_conv.max().max() - pivot_conv.min().min()) / 2
+                    else "black"
+                )
+                axis.text(j, i, f"{val:.2f}", ha="center", va="center", color=color, fontsize=8)
+
+    matplotlib.pyplot.tight_layout()
+    matplotlib.pyplot.show()
+
+    return pivot_conv
