@@ -1,0 +1,44 @@
+{
+  "feature_columns": [
+    "utm_source",
+    "utm_medium",
+    "utm_campaign",
+    "utm_adcontent",
+    "device_category",
+    "device_os",
+    "device_brand",
+    "device_browser",
+    "geo_city_group",
+    "screen_size_group",
+    "screen_orientation",
+    "part_of_day",
+    "visit_number",
+    "visit_hour",
+    "weekday",
+    "month",
+    "is_russia"
+  ],
+  "categorical_features": [
+    "utm_source",
+    "utm_medium",
+    "utm_campaign",
+    "utm_adcontent",
+    "device_category",
+    "device_os",
+    "device_brand",
+    "device_browser",
+    "geo_city_group",
+    "screen_size_group",
+    "screen_orientation",
+    "part_of_day"
+  ],
+  "numeric_features": [
+    "visit_number",
+    "visit_hour",
+    "weekday",
+    "month"
+  ],
+  "binary_features": [
+    "is_russia"
+  ]
+}

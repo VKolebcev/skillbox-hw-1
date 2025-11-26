@@ -7,3 +7,8 @@ pyarrow==12.0.1
 missingno
 matplotlib
 numpy
+scikit-learn
+catboost
+fastapi
+pydantic
+uvicorn
